@@ -68,20 +68,6 @@
     <script defer src="/assets/data.js"></script>
     <script defer src="/assets/app.js"></script>
     <script defer src="/assets/series-nav.js"></script>
-    <!-- ВРЕМЕННО (выбор варианта мобильной навигации заказчиком): html[data-mnav=a|b|c] из ?mnav=,
-         + плашка-переключатель справа. Удалить вместе с блоком «MNAV VARIANTS» в site.css после выбора. -->
-    <script>
-    (function(){
-      var v=(/[?&]mnav=([abc])/.exec(location.search)||[])[1]||'a';
-      document.documentElement.setAttribute('data-mnav',v);
-      document.addEventListener('DOMContentLoaded',function(){
-        var d=document.createElement('div');
-        d.style.cssText='position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:85;display:flex;flex-direction:column;gap:4px;padding:6px;background:rgba(20,18,16,.9);border:1px solid rgba(218,212,200,.25);border-right:0;font:600 12px/1 monospace';
-        d.innerHTML=['a','b','c'].map(function(x){return '<a href="?mnav='+x+'" style="display:block;padding:8px 10px;text-decoration:none;text-transform:uppercase;'+(x===v?'background:#8b5233;color:#fff':'color:#dad4c8')+'">'+x+'</a>';}).join('');
-        document.body.appendChild(d);
-      });
-    })();
-    </script>
 </head>
 <body>
 
