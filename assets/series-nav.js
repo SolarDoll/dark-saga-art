@@ -11,6 +11,8 @@
        .series-chapters > section.series#…      — главы
        [data-snav-avail]                        — тумблер «Available only» (необязателен);
                                                   карточки/главы/пункты помечены data-avail
+       [data-snav-open]                         — любая кнопка, открывающая шторку серий
+       [data-snav-label] / [data-snav-pos]      — куда писать текущую серию / «6/15»
    Видимость видов и фильтра переключает CSS по [data-view] / [data-only-avail];
    JS меняет только атрибуты (фильтр ставится и на корень, и на шторку — она вне корня).
    Отступ под липкую шапку задаётся в CSS (scroll-margin-top), JS высоты не меряет.
@@ -42,6 +44,11 @@
     if(!chapters.length) return;
 
     var ui = buildMobileUI(root);
+    // плавающая кнопка — лишь одна из «открывашек»/подписей; остальные — в разметке корня
+    var openers = [ui.fab].concat([].slice.call(root.querySelectorAll('[data-snav-open]')));
+    var labels  = [ui.label].concat([].slice.call(root.querySelectorAll('[data-snav-label]')));
+    var posEls  = [ui.pos].concat([].slice.call(root.querySelectorAll('[data-snav-pos]')));
+    var lastOpener = ui.fab;
     var current = null;                                  // href активного пункта
     var onlyAvail = false;
 
@@ -57,8 +64,9 @@
           if(on) l.setAttribute('aria-current','true'); else l.removeAttribute('aria-current');
         });
       });
-      ui.label.textContent = a.querySelector('.snav-n').textContent;
-      ui.pos.textContent = pos || '';
+      var name = a.querySelector('.snav-n').textContent;
+      labels.forEach(function(el){ el.textContent = name; });
+      posEls.forEach(function(el){ el.textContent = pos || ''; });
     }
 
     function countOf(a){ var c = a.querySelector(onlyAvail ? '.snav-c-av' : '.snav-c-all') || a.querySelector('.snav-c'); return c ? c.textContent : ''; }
@@ -120,20 +128,22 @@
     toggles.forEach(function(t){ t.addEventListener('click', function(){ setOnlyAvail(!onlyAvail); }); });
 
     /* ---- 5. мобильная шторка ---- */
-    function openSheet(){
-      ui.sheet.hidden = false; ui.fab.setAttribute('aria-expanded','true');
+    function setExpanded(v){ openers.forEach(function(b){ b.setAttribute('aria-expanded', String(v)); }); }
+    function openSheet(e){
+      lastOpener = e && e.currentTarget || ui.fab;
+      ui.sheet.hidden = false; setExpanded(true);
       document.documentElement.classList.add('snav-lock');
       var on = ui.sheet.querySelector('a.on'); if(on) on.scrollIntoView({block:'center'});
       ui.close.focus({preventScroll:true});
     }
     function closeSheet(){
       if(ui.sheet.hidden) return;
-      ui.sheet.hidden = true; ui.fab.setAttribute('aria-expanded','false');
+      ui.sheet.hidden = true; setExpanded(false);
       document.documentElement.classList.remove('snav-lock');
     }
-    ui.fab.addEventListener('click', openSheet);
-    ui.sheet.addEventListener('click', function(e){ if(e.target.closest('[data-snav-close]')){ closeSheet(); ui.fab.focus(); } });
-    document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !ui.sheet.hidden){ closeSheet(); ui.fab.focus(); } });
+    openers.forEach(function(b){ b.addEventListener('click', openSheet); });
+    ui.sheet.addEventListener('click', function(e){ if(e.target.closest('[data-snav-close]')){ closeSheet(); lastOpener.focus(); } });
+    document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !ui.sheet.hidden){ closeSheet(); lastOpener.focus(); } });
 
     // кнопка видна только пока на экране сама галерея (не над обложкой и не в футере)
     if('IntersectionObserver' in window){
@@ -147,7 +157,7 @@
     var fab = document.createElement('button');
     fab.type = 'button'; fab.className = 'snav-fab';
     fab.setAttribute('aria-haspopup','dialog'); fab.setAttribute('aria-expanded','false');
-    fab.innerHTML = '<span class="snav-fab-n"></span><span class="snav-fab-p"></span>'+
+    fab.innerHTML = '<span class="snav-fab-k">Series</span><span class="snav-fab-n"></span><span class="snav-fab-p"></span>'+
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
     var sheet = document.createElement('div');

@@ -68,6 +68,20 @@
     <script defer src="/assets/data.js"></script>
     <script defer src="/assets/app.js"></script>
     <script defer src="/assets/series-nav.js"></script>
+    <!-- ВРЕМЕННО (выбор варианта мобильной навигации заказчиком): html[data-mnav=a|b|c] из ?mnav=,
+         + плашка-переключатель справа. Удалить вместе с блоком «MNAV VARIANTS» в site.css после выбора. -->
+    <script>
+    (function(){
+      var v=(/[?&]mnav=([abc])/.exec(location.search)||[])[1]||'a';
+      document.documentElement.setAttribute('data-mnav',v);
+      document.addEventListener('DOMContentLoaded',function(){
+        var d=document.createElement('div');
+        d.style.cssText='position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:85;display:flex;flex-direction:column;gap:4px;padding:6px;background:rgba(20,18,16,.9);border:1px solid rgba(218,212,200,.25);border-right:0;font:600 12px/1 monospace';
+        d.innerHTML=['a','b','c'].map(function(x){return '<a href="?mnav='+x+'" style="display:block;padding:8px 10px;text-decoration:none;text-transform:uppercase;'+(x===v?'background:#8b5233;color:#fff':'color:#dad4c8')+'">'+x+'</a>';}).join('');
+        document.body.appendChild(d);
+      });
+    })();
+    </script>
 </head>
 <body>
 
@@ -110,20 +124,23 @@
     <div class="cover-kicker">Chapter I · Fire-born companions</div>
     <h1 class="cover-h">Tea Spirits</h1>
     <p class="cover-lead">Handmade ceramic tea pets are tiny clay companions for your tea tray. Pour tea over yours to warm its soul, then find the one that speaks to you, or gather a set for any vibe.</p>
-    <a class="cover-cue" href="#tea">Meet them all ↓</a>
   </div>
 </header>
 
 <!-- ПОЛНАЯ ГАЛЕРЕЯ -->
 <section class="gal" id="tea">
   <div class="wrap">
-    <div class="sh under-cover rv">
-      <div><span class="tag">Chapter I · Fire-born companions</span><h2>Tea Spirits</h2></div>
-      <p>Pour tea over them and the clay matures over time.</p>
-    </div>
-    <!-- Серии: главы + липкое оглавление. Разметку рендерит app.js (renderSeries),
-         поведение — series-nav.js (scroll-spy, переход, мобильная шторка). -->
+    <!-- Серии: главы + оглавление. Разметку рендерит app.js (renderSeries),
+         поведение — series-nav.js (вид, scroll-spy, фильтр, шторка). -->
     <div class="series-layout rv" data-series-nav data-view="all" data-series-title="Tea Spirits series">
+      <!-- мобильная липкая строка: «какая серия сейчас ▾» + фильтр (на десктопе скрыта) -->
+      <div class="sbar">
+        <button type="button" class="sbar-pick" data-snav-open aria-haspopup="dialog" aria-expanded="false">
+          <span class="sbar-k">Series</span><span class="sbar-n" data-snav-label></span><span class="sbar-p" data-snav-pos></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <button type="button" class="snav-avail" data-snav-avail aria-pressed="false"><span class="snav-sw" aria-hidden="true"></span>Available</button>
+      </div>
       <nav class="snav" aria-label="Tea Spirits series">
         <div class="snav-k">Series</div>
         <ol class="snav-list" id="snav-tea"></ol>
