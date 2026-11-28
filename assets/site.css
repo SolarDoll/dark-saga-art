@@ -190,7 +190,6 @@ body.dsa-ready #carouselScene{visibility:visible}
 /* ── SECTION ── */
 section.gal{padding:84px 0}
 .sh{margin-bottom:40px;display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:end}
-.sh.under-cover{display:none} /* covered by the chapter interstitial on desktop */
 .sh .tag{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--rust2);display:block;margin-bottom:12px}
 .sh h2{font-family:var(--sans);font-weight:800;font-size:clamp(28px,4vw,52px);letter-spacing:-.025em;line-height:.98}
 .sh p{font-family:var(--mono);font-size:12.5px;color:var(--dim);max-width:54ch;line-height:1.7;letter-spacing:.01em}
@@ -403,7 +402,10 @@ footer{background:#0d0b0a;border-top:1px solid var(--line);padding:52px 0 34px}
    вместо него липкая строка «Series / выбранная ▾» + шторка. Фильтрация карточек — атрибутом
    hidden (JS); здесь только оформление. Цвета через токены → светлая тема без патчей. */
 .series-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;align-items:start}
-.snav{position:sticky;top:calc(56px + var(--ribH) + 28px);max-height:calc(100vh - 56px - var(--ribH) - 56px);overflow-y:auto;scrollbar-width:thin}
+.snav{position:sticky;top:calc(56px + var(--ribH) + 28px);max-height:calc(100vh - 56px - var(--ribH) - 56px);overflow-y:auto;
+  scrollbar-width:none;padding-bottom:28px;                                  /* без полосы прокрутки: листается колесом/свайпом */
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.snav::-webkit-scrollbar{display:none}
 .snav-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--rust2);margin-bottom:12px}
 .snav-list{list-style:none;border-left:1px solid var(--line2)}
 .snav-list a{position:relative;display:flex;align-items:baseline;gap:8px;padding:7px 0 7px 16px;font-size:14.5px;color:var(--dim);transition:color .2s}
@@ -490,12 +492,8 @@ html[data-theme="light"] .sbar{background:rgba(243,237,225,.94)}
   .cover-num{font-size:30vh;color:rgba(218,212,200,.06)}
   .cover-h{font-size:clamp(40px,12vw,68px)}
 
-  /* current-section bar pins under nav so the structure never dissolves */
-  .sh.under-cover{position:sticky;top:calc(56px + var(--ribH));z-index:60;display:block;margin:0 -30px 24px;padding:12px 30px;background:rgba(24,22,20,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2)}
-  .sh.under-cover{display:block}
   .sh .tag{margin-bottom:4px}
   .sh h2{font-size:25px}
-  .sh.under-cover p{display:none}
 
   .ser{position:sticky;top:calc(56px + var(--ribH));z-index:61;margin:0 -30px 16px;padding:11px 30px;gap:12px;background:var(--bg)}
   .ser-bg{display:none}
@@ -571,7 +569,6 @@ html[data-theme="light"]{
 html[data-theme="light"] body::after{mix-blend-mode:multiply;opacity:.04}
 /* полупрозрачные подложки навигации/sticky → светлые */
 html[data-theme="light"] nav.bar.scrolled{background:rgba(243,237,225,.86)}
-html[data-theme="light"] .sh.under-cover{background:rgba(243,237,225,.92)}
 /* мобильное выпадающее меню (фон только на узких экранах, иначе светлая плашка на десктопе) */
 @media(max-width:820px){html[data-theme="light"] .navl{background:rgba(243,237,225,.98)}}
 /* кнопки на --bone (теперь тёмные чернила) → светлый текст */
