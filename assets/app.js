@@ -154,29 +154,40 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
       return {name:g.name, id:seriesSlug(g.name), items:items, avail:items.filter(function(o){return o.avail;}).length};
     });
   }
+  /* Два вида в одной разметке (переключает series-nav.js атрибутом data-view на корне):
+       .series-all      — «все работы» одной сеткой (availFirst, подпись серии на карточке);
+       .series-chapters — главы по сериям.
+     В оглавлении первым пунктом идёт «все» (#series-all), дальше серии. */
   function renderSeries(key,arr,opts){
     var body=document.getElementById('series-'+key), list=document.getElementById('snav-'+key);
     if(!body||!list) return false;                   // guard: на странице нет разметки серий
     var unit=opts.unit||'piece', groups=groupBySeries(arr,opts.fallback||'Other');
+    var all={name:opts.allLabel||'All', id:'series-all', items:availFirst(arr)};
+    all.avail=all.items.filter(function(o){return o.avail;}).length;
     function count(n){ return n+' '+unit+(n===1?'':'s'); }
-    var eager=opts.eager||0;
-    body.innerHTML=groups.map(function(g,gi){
-      var cards=g.items.map(function(o){ return card(o,eager-->0); }).join('');
-      return '<section class="series" id="'+g.id+'" aria-labelledby="'+g.id+'-h">'+
-        '<header class="series-h"><span class="series-num" aria-hidden="true">'+roman(gi+1)+'</span>'+
-          '<h3 id="'+g.id+'-h">'+g.name+'</h3>'+
-          '<span class="series-meta">'+count(g.items.length)+(g.avail?' · <i>'+g.avail+' available</i>':' · all adopted')+'</span></header>'+
-        '<div class="grid3">'+cards+'</div></section>';
-    }).join('')+(opts.note?'<div class="note series-note">'+opts.note+'</div>':'');
-    list.innerHTML=groups.map(function(g){
-      return '<li><a href="#'+g.id+'"><span class="snav-n">'+g.name+'</span>'+
+    function meta(g){ return '<span class="series-meta">'+count(g.items.length)+(g.avail?' · <i>'+g.avail+' available</i>':' · all adopted')+'</span>'; }
+    function navItem(g,cls){
+      return '<li'+(cls?' class="'+cls+'"':'')+'><a href="#'+g.id+'"><span class="snav-n">'+g.name+'</span>'+
         (g.avail?'<span class="snav-dot" title="'+g.avail+' available"></span>':'')+
         '<span class="snav-c" aria-label="'+count(g.items.length)+'">'+g.items.length+'</span></a></li>';
-    }).join('');
+    }
+    var eager=opts.eager||0;                         // eager — только для вида «все» (он по умолчанию)
+    body.innerHTML=
+      '<section class="series-all" id="'+all.id+'" aria-labelledby="'+all.id+'-h">'+
+        '<header class="series-h"><h3 id="'+all.id+'-h">'+all.name+'</h3>'+meta(all)+'</header>'+
+        '<div class="grid3">'+all.items.map(function(o,i){ return card(o,i<eager); }).join('')+'</div></section>'+
+      '<div class="series-chapters">'+groups.map(function(g,gi){
+        return '<section class="series" id="'+g.id+'" aria-labelledby="'+g.id+'-h">'+
+          '<header class="series-h"><span class="series-num" aria-hidden="true">'+roman(gi+1)+'</span>'+
+            '<h3 id="'+g.id+'-h">'+g.name+'</h3>'+meta(g)+'</header>'+
+          '<div class="grid3">'+g.items.map(function(o){ return card(o); }).join('')+'</div></section>';
+      }).join('')+'</div>'+
+      (opts.note?'<div class="note series-note">'+opts.note+'</div>':'');
+    list.innerHTML=navItem(all,'snav-all')+groups.map(function(g){ return navItem(g); }).join('');
     return true;
   }
 
-  renderSeries('tea',window.DSA.tea,{fallback:'Other spirits',unit:'spirit',eager:3,
+  renderSeries('tea',window.DSA.tea,{fallback:'Other spirits',allLabel:'All spirits',unit:'spirit',eager:3,
     note:'…and many more live in my Etsy shop.<br><a href="https://darksagaart.etsy.com" target="_blank" rel="noopener">All tea spirits on Etsy →</a>'});
   render('grid-bastards',availFirst(window.DSA.bastards),null,4);
   render('grid-urban',availFirst(window.DSA.urban));

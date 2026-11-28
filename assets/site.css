@@ -412,8 +412,12 @@ footer{background:#0d0b0a;border-top:1px solid var(--line);padding:52px 0 34px}
 .snav-list a.on::before{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:2px;background:var(--rust2)}
 .snav-dot{flex:none;align-self:center;width:5px;height:5px;border-radius:50%;background:var(--moss2);box-shadow:0 0 6px rgba(122,143,94,.6)}
 .snav-c{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--faint)}
+.snav-all{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line2)}   /* «все» отделено от серий */
+.snav-sheet .snav-all{border-bottom:0;padding-bottom:0;margin-bottom:14px}   /* в шторке у ссылок своя линия */
+/* вид: data-view на корне (ставит series-nav.js) */
+[data-view="all"] .series-chapters,[data-view="series"] .series-all{display:none}
 
-.series{scroll-margin-top:calc(56px + var(--ribH) + 24px)}
+.series,.series-all{scroll-margin-top:calc(56px + var(--ribH) + 24px)}
 .series + .series{margin-top:72px}
 .series-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;border-bottom:1px solid var(--line2);padding-bottom:14px;margin-bottom:28px}
 .series-num{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--rust2)}
@@ -431,7 +435,7 @@ html.snav-lock{overflow:hidden}
 @media(max-width:900px){
   .series-layout{display:block}
   .snav{display:none}
-  .series{scroll-margin-top:calc(56px + var(--ribH) + 96px)}   /* + липкий .sh.under-cover */
+  .series,.series-all{scroll-margin-top:calc(56px + var(--ribH) + 96px)}   /* + липкий .sh.under-cover */
   .series + .series{margin-top:56px}
   .series-meta{margin-left:0;width:100%}
   .snav-fab{display:flex;align-items:center;gap:10px;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:70;
