@@ -9,14 +9,18 @@
                                                   работают без JS и дают deep-link)
        .series-all#series-all                   — вид «все работы» (необязателен)
        .series-chapters > section.series#…      — главы
-   Видимость видов переключает CSS по [data-view]; JS меняет только атрибут.
+       [data-snav-avail]                        — тумблер «Available only» (необязателен);
+                                                  карточки/главы/пункты помечены data-avail
+   Видимость видов и фильтра переключает CSS по [data-view] / [data-only-avail];
+   JS меняет только атрибуты (фильтр ставится и на корень, и на шторку — она вне корня).
    Отступ под липкую шапку задаётся в CSS (scroll-margin-top), JS высоты не меряет.
 
    Что делает:
      1. переключает вид: ссылка на .series-all → «все», на главу → «по сериям»;
      2. scroll-spy в виде «по сериям» — подсвечивает текущую главу (.on + aria-current);
      3. плавный переход по клику (+ обновляет #hash без прыжка);
-     4. на узких экранах — плавающая кнопка «текущая серия ▾» и шторка
+     4. фильтр «Available only» (скрывает купленных и пустые серии);
+     5. на узких экранах — плавающая кнопка «текущая серия ▾» и шторка
         со списком (список клонируется из оглавления → один источник).
    Подключать ПОСЛЕ app.js (defer): разметка к этому моменту уже отрисована.
    ============================================================ */
@@ -25,6 +29,7 @@
   var SPY_LINE = 0.35;   // доля высоты окна: глава «текущая», когда её верх выше этой линии
 
   function targetOf(a){ return document.getElementById(a.getAttribute('href').slice(1)); }
+  function isShown(el){ return el.offsetParent !== null; }   // display:none (вид/фильтр) → null
 
   function init(root){
     var links = [].slice.call(root.querySelectorAll('.snav a[href^="#"]'));
@@ -38,6 +43,7 @@
 
     var ui = buildMobileUI(root);
     var current = null;                                  // href активного пункта
+    var onlyAvail = false;
 
     /* ---- подсветка активного пункта (оглавление + шторка + кнопка) ---- */
     function setCurrent(a, pos){
@@ -55,21 +61,25 @@
       ui.pos.textContent = pos || '';
     }
 
+    function countOf(a){ var c = a.querySelector(onlyAvail ? '.snav-c-av' : '.snav-c-all') || a.querySelector('.snav-c'); return c ? c.textContent : ''; }
+
     /* ---- 1. вид ---- */
     function view(){ return allLink ? root.getAttribute('data-view') : 'series'; }
     function setView(v){
       if(!allLink) return;
       root.setAttribute('data-view', v);
-      if(v === 'all') setCurrent(allLink, allLink.querySelector('.snav-c').textContent);
+      if(v === 'all') setCurrent(allLink, countOf(allLink));
       else spy();
     }
 
     /* ---- 2. scroll-spy (только в виде «по сериям») ---- */
     function spy(){
       if(view() !== 'series') return;
+      var vis = chapters.filter(function(c){ return isShown(c.el); });   // фильтр мог скрыть главы
+      if(!vis.length) return;
       var line = window.innerHeight*SPY_LINE, act = 0;
-      for(var i=0;i<chapters.length;i++){ if(chapters[i].el.getBoundingClientRect().top <= line) act = i; else break; }
-      setCurrent(chapters[act].a, (act+1)+'/'+chapters.length);
+      for(var i=0;i<vis.length;i++){ if(vis[i].el.getBoundingClientRect().top <= line) act = i; else break; }
+      setCurrent(vis[act].a, (act+1)+'/'+vis.length);
     }
     var ticking = false;
     addEventListener('scroll', function(){ if(!ticking){ ticking = true; requestAnimationFrame(function(){ ticking = false; spy(); }); } }, {passive:true});
@@ -95,7 +105,21 @@
     setView(startEl && startEl.classList.contains('series') ? 'series' : view());
     spy();
 
-    /* ---- 4. мобильная шторка ---- */
+    /* ---- 4. фильтр «Available only» ---- */
+    var toggles = [].slice.call(root.querySelectorAll('[data-snav-avail]')).concat(ui.toggles);
+    function setOnlyAvail(on){
+      onlyAvail = on;
+      [root, ui.sheet].forEach(function(el){ el.toggleAttribute('data-only-avail', on); });
+      toggles.forEach(function(t){ t.setAttribute('aria-pressed', String(on)); });
+      // сетка поменялась: в главах остаёмся на текущей серии (если она видна), иначе — к началу галереи
+      var keep = view() === 'series' && current ? document.getElementById(current.slice(1)) : null;
+      if(keep && isShown(keep)) keep.scrollIntoView({block:'start'});
+      else if(root.getBoundingClientRect().top < 0) root.scrollIntoView({block:'start'});
+      current = null; setView(view());                 // пересчитать подсветку и счётчик кнопки
+    }
+    toggles.forEach(function(t){ t.addEventListener('click', function(){ setOnlyAvail(!onlyAvail); }); });
+
+    /* ---- 5. мобильная шторка ---- */
     function openSheet(){
       ui.sheet.hidden = false; ui.fab.setAttribute('aria-expanded','true');
       document.documentElement.classList.add('snav-lock');
@@ -134,14 +158,18 @@
     sheet.innerHTML = '<div class="snav-sheet-bk" data-snav-close></div>'+
       '<div class="snav-sheet-p"><div class="snav-sheet-h"><span>'+title+'</span>'+
       '<button type="button" class="snav-sheet-x" data-snav-close aria-label="Close">✕</button></div></div>';
-    sheet.querySelector('.snav-sheet-p').appendChild(list);
+    var panel = sheet.querySelector('.snav-sheet-p');
+    var toggle = root.querySelector('[data-snav-avail]');
+    if(toggle) panel.appendChild(toggle.cloneNode(true));
+    panel.appendChild(list);
 
     document.body.appendChild(fab);
     document.body.appendChild(sheet);
     return {
       fab:fab, sheet:sheet, close:sheet.querySelector('.snav-sheet-x'),
       label:fab.querySelector('.snav-fab-n'), pos:fab.querySelector('.snav-fab-p'),
-      links:[].slice.call(list.querySelectorAll('a'))
+      links:[].slice.call(list.querySelectorAll('a')),
+      toggles:[].slice.call(panel.querySelectorAll('[data-snav-avail]'))
     };
   }
 

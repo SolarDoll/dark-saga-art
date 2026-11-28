@@ -75,7 +75,7 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
   function card(o,eager){
     var gi=ALL.length; ALL.push(o);
     var st=statusInfo(o);
-    return '<div class="card" data-gi="'+gi+'" role="button" tabindex="0" aria-label="'+o.name+(o.mood?' — '+o.mood:'')+' Open details.">'+
+    return '<div class="card" data-gi="'+gi+'"'+(o.avail?' data-avail':'')+' role="button" tabindex="0" aria-label="'+o.name+(o.mood?' — '+o.mood:'')+' Open details.">'+
       '<div class="ph">'+
         '<span class="tag-st '+st.tagCls+'"><span class="p"></span>'+st.text+'</span>'+
         '<img '+(eager?'fetchpriority="high"':'loading="lazy"')+' src="'+o.img+'" alt="'+altText(o)+'">'+
@@ -167,9 +167,10 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
     function count(n){ return n+' '+unit+(n===1?'':'s'); }
     function meta(g){ return '<span class="series-meta">'+count(g.items.length)+(g.avail?' · <i>'+g.avail+' available</i>':' · all adopted')+'</span>'; }
     function navItem(g,cls){
-      return '<li'+(cls?' class="'+cls+'"':'')+'><a href="#'+g.id+'"><span class="snav-n">'+g.name+'</span>'+
+      return '<li'+(cls?' class="'+cls+'"':'')+' data-avail="'+g.avail+'"><a href="#'+g.id+'"><span class="snav-n">'+g.name+'</span>'+
         (g.avail?'<span class="snav-dot" title="'+g.avail+' available"></span>':'')+
-        '<span class="snav-c" aria-label="'+count(g.items.length)+'">'+g.items.length+'</span></a></li>';
+        '<span class="snav-c"><span class="snav-c-all" aria-label="'+count(g.items.length)+'">'+g.items.length+'</span>'+
+        '<span class="snav-c-av" aria-label="'+g.avail+' available">'+g.avail+'</span></span></a></li>';
     }
     var eager=opts.eager||0;                         // eager — только для вида «все» (он по умолчанию)
     body.innerHTML=
@@ -177,7 +178,7 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
         '<header class="series-h"><h3 id="'+all.id+'-h">'+all.name+'</h3>'+meta(all)+'</header>'+
         '<div class="grid3">'+all.items.map(function(o,i){ return card(o,i<eager); }).join('')+'</div></section>'+
       '<div class="series-chapters">'+groups.map(function(g,gi){
-        return '<section class="series" id="'+g.id+'" aria-labelledby="'+g.id+'-h">'+
+        return '<section class="series" id="'+g.id+'" data-avail="'+g.avail+'" aria-labelledby="'+g.id+'-h">'+
           '<header class="series-h"><span class="series-num" aria-hidden="true">'+roman(gi+1)+'</span>'+
             '<h3 id="'+g.id+'-h">'+g.name+'</h3>'+meta(g)+'</header>'+
           '<div class="grid3">'+g.items.map(function(o){ return card(o); }).join('')+'</div></section>';
