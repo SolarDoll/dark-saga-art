@@ -1,133 +1,107 @@
 /* ============================================================
-   DARK SAGA ART — навигация по сериям (поведение, без данных).
-   Разметку (вид «все» + главы + оглавление) рендерит app.js → renderSeries().
+   DARK SAGA ART — фильтр галереи по сериям (поведение, без данных).
+   Разметку (заголовки + одна сетка + оглавление) рендерит app.js → renderSeries().
    Этот модуль только «оживляет» её и ничего не знает о DSA.
 
-   Контракт разметки:
-     [data-series-nav][data-view="all|series"]  — корень; data-view = вид по умолчанию
-       .snav .snav-list a[href="#…"]            — оглавление (настоящие якоря:
-                                                  работают без JS и дают deep-link)
-       .series-all#series-all                   — вид «все работы» (необязателен)
-       .series-chapters > section.series#…      — главы
-       [data-snav-avail]                        — тумблер «Available only» (необязателен);
-                                                  карточки/главы/пункты помечены data-avail
-       [data-snav-open]                         — кнопка, открывающая шторку со списком серий
-       [data-snav-label] / [data-snav-pos]      — куда писать текущую серию / «6/15»
-   Видимость видов и фильтра переключает CSS по [data-view] / [data-only-avail];
-   JS меняет только атрибуты (фильтр ставится и на корень, и на шторку — она вне корня).
-   Отступ под липкую шапку задаётся в CSS (scroll-margin-top), JS высоты не меряет.
+   Выбор серии и «Available only» — это ФИЛЬТР: карточки скрываются/показываются
+   на месте, страница не прокручивается к якорям и ничего не анимирует.
 
-   Что делает:
-     1. переключает вид: ссылка на .series-all → «все», на главу → «по сериям»;
-     2. scroll-spy в виде «по сериям» — подсвечивает текущую главу (.on + aria-current);
-     3. плавный переход по клику (+ обновляет #hash без прыжка);
-     4. фильтр «Available only» (скрывает купленных и пустые серии);
-     5. шторка со списком серий (список клонируется из оглавления → один источник).
-   Подключать ПОСЛЕ app.js (defer): разметка к этому моменту уже отрисована.
+   Контракт разметки:
+     [data-series-nav]                          — корень
+       .snav .snav-list a[href="#series-…"]     — пункты оглавления (#series-all = «все»)
+       [data-series-head="series-…"]            — заголовок для каждого варианта выбора
+       .series-grid .card[data-series][data-avail] — карточки (серия / доступна ли)
+       .series-empty                            — текст «нечего показать» (необязателен)
+       [data-snav-avail]                        — тумблер «Available only» (необязателен)
+       [data-snav-open]                         — кнопка, открывающая шторку со списком серий
+       [data-snav-label] / [data-snav-count]    — куда писать выбранную серию / число работ
+   Состояние: выбранная серия → #hash (ссылку можно отправить), фильтр — только в сессии.
+   Корень и шторка получают data-series / data-only-avail — для чисто визуальных правил в CSS.
    ============================================================ */
 (function(){
   'use strict';
-  var SPY_LINE = 0.35;   // доля высоты окна: глава «текущая», когда её верх выше этой линии
+  var ALL = 'series-all';
 
   function $$(sel, ctx){ return [].slice.call((ctx || document).querySelectorAll(sel)); }
-  function targetOf(a){ return document.getElementById(a.getAttribute('href').slice(1)); }
-  function isShown(el){ return el.offsetParent !== null; }   // display:none (вид/фильтр) → null
+  function idOf(a){ return a.getAttribute('href').slice(1); }
 
   function init(root){
-    var links = $$('.snav a[href^="#"]', root);
-    var allLink = null, chapters = [];
-    links.forEach(function(a){
-      var el = targetOf(a); if(!el) return;
-      if(el.classList.contains('series-all')) allLink = a;
-      else if(el.classList.contains('series')) chapters.push({a:a, el:el});
-    });
-    if(!chapters.length) return;
-
+    var links = $$('.snav a[href^="#series-"]', root);
+    if(!links.length) return;
     var sheet    = buildSheet(root);
     var navLinks = links.concat(sheet.links);              // оглавление + его клон в шторке
+    var cards    = $$('.series-grid .card', root);
+    var heads    = $$('[data-series-head]', root);
+    var empty    = root.querySelector('.series-empty');
     var openers  = $$('[data-snav-open]', root);
     var labels   = $$('[data-snav-label]', root);
-    var posEls   = $$('[data-snav-pos]', root);
+    var counts   = $$('[data-snav-count]', root);
     var toggles  = $$('[data-snav-avail]', root).concat(sheet.toggles);
-    var current = null;                                    // href активного пункта
-    var onlyAvail = false;
+    var known    = links.map(idOf);
+    var state    = {series: ALL, onlyAvail: false};
     var lastOpener = null;
 
-    /* ---- подсветка активного пункта + подписи текущей серии ---- */
-    function countOf(a){
-      var c = a.querySelector(onlyAvail ? '.snav-c-av' : '.snav-c-all') || a.querySelector('.snav-c');
-      return c ? c.textContent : '';
-    }
-    function setCurrent(a, pos){
-      var href = a.getAttribute('href');
-      if(href === current) return;
-      current = href;
-      navLinks.forEach(function(l){
-        var on = l.getAttribute('href') === href;
-        l.classList.toggle('on', on);
-        if(on) l.setAttribute('aria-current','true'); else l.removeAttribute('aria-current');
+    /* ---- применить состояние к разметке (без прокрутки) ---- */
+    function apply(){
+      var shown = 0;
+      cards.forEach(function(c){
+        var ok = (state.series === ALL || c.getAttribute('data-series') === state.series) &&
+                 (!state.onlyAvail || c.hasAttribute('data-avail'));
+        c.hidden = !ok;
+        if(ok) shown++;
       });
-      var name = a.querySelector('.snav-n').textContent;
+      heads.forEach(function(h){ h.hidden = h.getAttribute('data-series-head') !== state.series; });
+      if(empty) empty.hidden = shown > 0;
+
+      [root, sheet.el].forEach(function(el){
+        el.setAttribute('data-series', state.series);
+        el.toggleAttribute('data-only-avail', state.onlyAvail);
+      });
+      var name = '';
+      navLinks.forEach(function(a){
+        var on = idOf(a) === state.series;
+        a.classList.toggle('on', on);
+        if(on){ a.setAttribute('aria-current','true'); name = a.querySelector('.snav-n').textContent; }
+        else a.removeAttribute('aria-current');
+      });
       labels.forEach(function(el){ el.textContent = name; });
-      posEls.forEach(function(el){ el.textContent = pos || ''; });
+      counts.forEach(function(el){ el.textContent = shown; });
+      toggles.forEach(function(t){ t.setAttribute('aria-pressed', String(state.onlyAvail)); });
     }
 
-    /* ---- 1. вид ---- */
-    function view(){ return allLink ? root.getAttribute('data-view') : 'series'; }
-    function setView(v){
-      if(allLink) root.setAttribute('data-view', v);
-      if(v === 'all' && allLink) setCurrent(allLink, countOf(allLink));
-      else spy();
+    /* Если пользователь уже внутри галереи, после смены фильтра её начало МГНОВЕННО ставится
+       под липкую шапку (иначе он окажется посреди пустоты/в футере). Никакой анимации:
+       behavior:'instant' перебивает html{scroll-behavior:smooth}. Отступ — scroll-margin-top из CSS. */
+    function settle(){
+      var margin = parseFloat(getComputedStyle(root).scrollMarginTop) || 0;
+      if(root.getBoundingClientRect().top < margin) root.scrollIntoView({block:'start', behavior:'instant'});
     }
 
-    /* ---- 2. scroll-spy (только в виде «по сериям») ---- */
-    function spy(){
-      if(view() !== 'series') return;
-      var vis = chapters.filter(function(c){ return isShown(c.el); });   // фильтр мог скрыть главы
-      if(!vis.length) return;
-      var line = window.innerHeight*SPY_LINE, act = 0;
-      for(var i=0;i<vis.length;i++){ if(vis[i].el.getBoundingClientRect().top <= line) act = i; else break; }
-      setCurrent(vis[act].a, (act+1)+'/'+vis.length);
+    function update(change){
+      for(var k in change) state[k] = change[k];
+      apply(); settle();
     }
-    var ticking = false;
-    addEventListener('scroll', function(){ if(!ticking){ ticking = true; requestAnimationFrame(function(){ ticking = false; spy(); }); } }, {passive:true});
-    addEventListener('resize', spy);
 
-    /* ---- 3. переход по клику (оглавление + шторка) ---- */
-    function go(e){
-      var a = e.target.closest('a[href^="#"]'); if(!a) return;
-      var el = targetOf(a); if(!el) return;
-      var isAll = !!allLink && el === targetOf(allLink);
-      if(!isAll && !el.classList.contains('series')) return;
-      e.preventDefault();
+    /* ---- выбор серии (оглавление + шторка) ---- */
+    function pick(e){
+      var a = e.target.closest('a[href^="#series-"]'); if(!a) return;
+      e.preventDefault();                                  // фильтр, а не переход к якорю
       closeSheet();
-      setView(isAll ? 'all' : 'series');                   // сначала показать вид, потом скроллить
-      el.scrollIntoView({behavior:'smooth', block:'start'});   // отступ = scroll-margin-top из CSS
-      try{ history.replaceState(null,'', isAll ? location.pathname+location.search : a.getAttribute('href')); }catch(_){}
+      update({series: idOf(a)});
+      try{ history.replaceState(null,'', state.series === ALL ? location.pathname+location.search : '#'+state.series); }catch(_){}
     }
-    root.addEventListener('click', go);
-    sheet.el.addEventListener('click', go);
+    root.addEventListener('click', pick);
+    sheet.el.addEventListener('click', pick);
 
-    /* ---- 4. фильтр «Available only» ---- */
-    function setOnlyAvail(on){
-      onlyAvail = on;
-      [root, sheet.el].forEach(function(el){ el.toggleAttribute('data-only-avail', on); });
-      toggles.forEach(function(t){ t.setAttribute('aria-pressed', String(on)); });
-      // сетка поменялась: в главах остаёмся на текущей серии (если она видна), иначе — к началу галереи
-      var keep = view() === 'series' && current ? document.getElementById(current.slice(1)) : null;
-      if(keep && isShown(keep)) keep.scrollIntoView({block:'start'});
-      else if(root.getBoundingClientRect().top < 0) root.scrollIntoView({block:'start'});
-      current = null; setView(view());                     // пересчитать подсветку и подписи
-    }
-    toggles.forEach(function(t){ t.addEventListener('click', function(){ setOnlyAvail(!onlyAvail); }); });
+    /* ---- «Available only» ---- */
+    toggles.forEach(function(t){ t.addEventListener('click', function(){ update({onlyAvail: !state.onlyAvail}); }); });
 
-    /* ---- 5. шторка ---- */
+    /* ---- шторка ---- */
     function setExpanded(v){ openers.forEach(function(b){ b.setAttribute('aria-expanded', String(v)); }); }
     function openSheet(e){
       lastOpener = e.currentTarget;
       sheet.el.hidden = false; setExpanded(true);
       document.documentElement.classList.add('snav-lock');
-      var on = sheet.el.querySelector('a.on'); if(on) on.scrollIntoView({block:'center'});
       sheet.close.focus({preventScroll:true});
     }
     function closeSheet(){
@@ -140,9 +114,10 @@
     sheet.el.addEventListener('click', function(e){ if(e.target.closest('[data-snav-close]')) dismiss(); });
     document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !sheet.el.hidden) dismiss(); });
 
-    /* стартовый вид: deep-link на главу (#series-raku) открывает «по сериям» */
-    var startEl = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-    setView(startEl && startEl.classList.contains('series') ? 'series' : view());
+    /* старт: серия из ссылки (#series-raku) — сразу отфильтрованный вид, без прокрутки */
+    var fromHash = location.hash.slice(1);
+    if(known.indexOf(fromHash) >= 0) state.series = fromHash;
+    apply();
   }
 
   /* Шторка: тумблер фильтра + список серий — клоны из оглавления (без дублирования данных). */

@@ -72,10 +72,11 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
     }
     return {tagCls:'', text:'Adopted', dotCls:'p-out'};
   }
-  function card(o,eager){
+  /* attrs — необязательные доп. атрибуты карточки (строкой), напр. data-series для фильтра серий */
+  function card(o,eager,attrs){
     var gi=ALL.length; ALL.push(o);
     var st=statusInfo(o);
-    return '<div class="card" data-gi="'+gi+'"'+(o.avail?' data-avail':'')+' role="button" tabindex="0" aria-label="'+o.name+(o.mood?' — '+o.mood:'')+' Open details.">'+
+    return '<div class="card" data-gi="'+gi+'"'+(o.avail?' data-avail':'')+(attrs||'')+' role="button" tabindex="0" aria-label="'+o.name+(o.mood?' — '+o.mood:'')+' Open details.">'+
       '<div class="ph">'+
         '<span class="tag-st '+st.tagCls+'"><span class="p"></span>'+st.text+'</span>'+
         '<img '+(eager?'fetchpriority="high"':'loading="lazy"')+' src="'+o.img+'" alt="'+altText(o)+'">'+
@@ -133,62 +134,57 @@ function ctaLabel(o){ var m=shopMeta(o&&o.url); return (o&&o.avail?'Adopt ':'Vie
       if(r)r.textContent='Inside each box you will find one Tea Spirit from the collection, but you won’t know which one until you open it. Let the spirit choose you.';
     }}}
 
-  /* ---- СЕРИИ: работы, сгруппированные по o.coll, → главы + оглавление ----
-     Только разметка; поведение (scroll-spy, плавный переход, мобильная шторка) — series-nav.js.
+  /* ---- СЕРИИ: одна сетка работ + оглавление серий; выбор серии = ФИЛЬТР (не переход) ----
+     Только разметка; поведение (фильтр по серии и «Available only», шторка) — series-nav.js.
      Порядок серий = порядок первого появления в data.js (новые сверху), работы без coll — в конце
-     отдельной группой opts.fallback. Внутри серии — availFirst (как в обычной сетке). */
+     отдельной группой opts.fallback. Сетка — availFirst по всем работам (внутри серии порядок тот же).
+     Каждая карточка помечена data-series, у каждого варианта выбора — свой заголовок (data-series-head). */
   function seriesSlug(name){ return 'series-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
-  function roman(n){ var r='',v=[10,9,5,4,1],s=['X','IX','V','IV','I'];
-    for(var i=0;i<v.length;i++) while(n>=v[i]){ r+=s[i]; n-=v[i]; } return r; }
+  function seriesName(o,fallback){ return (o.coll||'').trim().replace(/\.+$/,'') || fallback; }
   function groupBySeries(arr,fallback){
-    var groups=[],byName={},rest=[];
+    var groups=[],byName={},rest=null;
     (arr||[]).forEach(function(o){
-      var name=(o.coll||'').trim().replace(/\.+$/,'');
-      if(!name){ rest.push(o); return; }
-      if(!byName[name]){ byName[name]={name:name,items:[]}; groups.push(byName[name]); }
+      var name=seriesName(o,fallback);
+      if(!byName[name]){ byName[name]={name:name,items:[]}; if(o.coll) groups.push(byName[name]); else rest=byName[name]; }
       byName[name].items.push(o);
     });
-    if(rest.length) groups.push({name:fallback,items:rest});
+    if(rest) groups.push(rest);                      // «без серии» — всегда последней
     return groups.map(function(g){
-      var items=availFirst(g.items);
-      return {name:g.name, id:seriesSlug(g.name), items:items, avail:items.filter(function(o){return o.avail;}).length};
+      return {name:g.name, id:seriesSlug(g.name), items:g.items, avail:g.items.filter(function(o){return o.avail;}).length};
     });
   }
-  /* Два вида в одной разметке (переключает series-nav.js атрибутом data-view на корне):
-       .series-all      — «все работы» одной сеткой (availFirst, подпись серии на карточке);
-       .series-chapters — главы по сериям.
-     В оглавлении первым пунктом идёт «все» (#series-all), дальше серии. */
   function renderSeries(key,arr,opts){
     var body=document.getElementById('series-'+key), list=document.getElementById('snav-'+key);
     if(!body||!list) return false;                   // guard: на странице нет разметки серий
-    var unit=opts.unit||'piece', groups=groupBySeries(arr,opts.fallback||'Other');
+    var unit=opts.unit||'piece', fallback=opts.fallback||'Other';
+    var groups=groupBySeries(arr,fallback);
     var all={name:opts.allLabel||'All', id:'series-all', items:availFirst(arr)};
     all.avail=all.items.filter(function(o){return o.avail;}).length;
     function count(n){ return n+' '+unit+(n===1?'':'s'); }
-    function meta(g){ return '<span class="series-meta">'+count(g.items.length)+(g.avail?' · <i>'+g.avail+' available</i>':' · all adopted')+'</span>'; }
+    function head(g){
+      return '<header class="series-h" data-series-head="'+g.id+'"'+(g===all?'':' hidden')+'><h3>'+g.name+'</h3>'+
+        '<span class="series-meta">'+count(g.items.length)+(g.avail?' · <i>'+g.avail+' available</i>':' · all adopted')+'</span></header>';
+    }
     function navItem(g,cls){
       return '<li'+(cls?' class="'+cls+'"':'')+' data-avail="'+g.avail+'"><a href="#'+g.id+'"><span class="snav-n">'+g.name+'</span>'+
         (g.avail?'<span class="snav-dot" title="'+g.avail+' available"></span>':'')+
         '<span class="snav-c"><span class="snav-c-all" aria-label="'+count(g.items.length)+'">'+g.items.length+'</span>'+
         '<span class="snav-c-av" aria-label="'+g.avail+' available">'+g.avail+'</span></span></a></li>';
     }
-    var eager=opts.eager||0;                         // eager — только для вида «все» (он по умолчанию)
+    var eager=opts.eager||0;
     body.innerHTML=
-      '<section class="series-all" id="'+all.id+'" aria-labelledby="'+all.id+'-h">'+
-        '<header class="series-h"><h3 id="'+all.id+'-h">'+all.name+'</h3>'+meta(all)+'</header>'+
-        '<div class="grid3">'+all.items.map(function(o,i){ return card(o,i<eager); }).join('')+'</div></section>'+
-      '<div class="series-chapters">'+groups.map(function(g,gi){
-        return '<section class="series" id="'+g.id+'" data-avail="'+g.avail+'" aria-labelledby="'+g.id+'-h">'+
-          '<header class="series-h"><span class="series-num" aria-hidden="true">'+roman(gi+1)+'</span>'+
-            '<h3 id="'+g.id+'-h">'+g.name+'</h3>'+meta(g)+'</header>'+
-          '<div class="grid3">'+g.items.map(function(o){ return card(o); }).join('')+'</div></section>';
+      head(all)+groups.map(head).join('')+
+      '<div class="grid3 series-grid">'+all.items.map(function(o,i){
+        return card(o,i<eager,' data-series="'+seriesSlug(seriesName(o,fallback))+'"');
       }).join('')+'</div>'+
+      '<p class="series-empty" hidden>'+(opts.emptyText||'Nothing available here right now.')+'</p>'+
       (opts.note?'<div class="note series-note">'+opts.note+'</div>':'');
     list.innerHTML=navItem(all,'snav-all')+groups.map(function(g){ return navItem(g); }).join('');
     return true;
   }
 
   renderSeries('tea',window.DSA.tea,{fallback:'Other spirits',allLabel:'All spirits',unit:'spirit',eager:3,
+    emptyText:'Every spirit of this series has already found its home.',
     note:'…and many more live in my Etsy shop.<br><a href="https://darksagaart.etsy.com" target="_blank" rel="noopener">All tea spirits on Etsy →</a>'});
   render('grid-bastards',availFirst(window.DSA.bastards),null,4);
   render('grid-urban',availFirst(window.DSA.urban));

@@ -398,10 +398,10 @@ footer{background:#0d0b0a;border-top:1px solid var(--line);padding:52px 0 34px}
   .detail{animation:none!important}
 }
 
-/* ── SERIES: главы + оглавление (разметка — app.js renderSeries, поведение — series-nav.js) ──
-   Десктоп: слева липкое оглавление, справа главы. ≤900px: оглавление скрыто,
-   вместо него плавающая кнопка «текущая серия ▾» + шторка. Цвета только через токены
-   → светлая тема работает без отдельных патчей. */
+/* ── SERIES: фильтр галереи по сериям (разметка — app.js renderSeries, поведение — series-nav.js) ──
+   Десктоп: слева липкое оглавление серий, справа одна сетка. ≤900px: оглавление скрыто,
+   вместо него липкая строка «Series / выбранная ▾» + шторка. Фильтрация карточек — атрибутом
+   hidden (JS); здесь только оформление. Цвета через токены → светлая тема без патчей. */
 .series-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;align-items:start}
 .snav{position:sticky;top:calc(56px + var(--ribH) + 28px);max-height:calc(100vh - 56px - var(--ribH) - 56px);overflow-y:auto;scrollbar-width:thin}
 .snav-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--rust2);margin-bottom:12px}
@@ -414,14 +414,10 @@ footer{background:#0d0b0a;border-top:1px solid var(--line);padding:52px 0 34px}
 .snav-c{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--faint)}
 .snav-all{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line2)}   /* «все» отделено от серий */
 .snav-sheet .snav-all{border-bottom:0;padding-bottom:0;margin-bottom:14px}   /* в шторке у ссылок своя линия */
-/* вид: data-view на корне (ставит series-nav.js) */
-[data-view="all"] .series-chapters,[data-view="series"] .series-all{display:none}
-/* фильтр «Available only»: data-only-avail на корне и шторке (ставит series-nav.js) */
+/* «Available only» (data-only-avail на корне и шторке): счётчики → доступные, пустые серии из списка убрать */
 .snav-c-av{display:none}
 [data-only-avail] .snav-c-all{display:none}
 [data-only-avail] .snav-c-av{display:inline}
-[data-only-avail] .card:not([data-avail]),
-[data-only-avail] .series[data-avail="0"],
 [data-only-avail] .snav-list li[data-avail="0"]{display:none}
 .snav-avail{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:0;background:none;border:0;cursor:pointer;
   font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);transition:color .2s}
@@ -432,14 +428,14 @@ footer{background:#0d0b0a;border-top:1px solid var(--line);padding:52px 0 34px}
 .snav-avail[aria-pressed="true"] .snav-sw::after{transform:translateX(14px);background:var(--moss2)}
 .snav-sheet .snav-avail{margin:4px 0 14px}
 
-.series,.series-all,.series-layout{scroll-margin-top:calc(56px + var(--ribH) + 24px)}
-.series + .series{margin-top:72px}
+.series-layout{scroll-margin-top:calc(56px + var(--ribH) + 24px)}   /* куда ставится начало галереи после смены фильтра */
+.series-h[hidden],.series-grid .card[hidden]{display:none}
 .series-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;border-bottom:1px solid var(--line2);padding-bottom:14px;margin-bottom:28px}
-.series-num{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--rust2)}
 .series-h h3{font-family:var(--sans);font-weight:800;font-size:clamp(24px,3vw,36px);letter-spacing:-.02em;line-height:1}
 .series-meta{margin-left:auto;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .series-meta i{font-style:normal;color:var(--moss2)}
-.series .card .coll{display:none}          /* серия уже в заголовке главы */
+[data-series]:not([data-series="series-all"]) .series-grid .card .coll{display:none}   /* серия уже в заголовке */
+.series-empty{font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.6}
 .series-note{margin-top:56px}
 
 /* мобильная липкая строка «Series / текущая ▾» + фильтр (разметка в странице; на десктопе скрыта)
@@ -451,8 +447,7 @@ html.snav-lock{overflow:hidden}
 @media(max-width:900px){
   .series-layout{display:block}
   .snav{display:none}
-  .series,.series-all,.series-layout{scroll-margin-top:calc(56px + var(--ribH) + 72px)}   /* + липкая .sbar */
-  .series + .series{margin-top:56px}
+  .series-layout{scroll-margin-top:calc(56px + var(--ribH))}   /* .sbar — часть галереи и сама прилипает к этой линии */
   .series-meta{margin-left:0;width:100%}
   .sbar{display:flex;align-items:center;gap:18px;position:sticky;top:calc(56px + var(--ribH));z-index:60;
     margin:0 -30px 24px;padding:9px 30px;background:rgba(24,22,20,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2)}
